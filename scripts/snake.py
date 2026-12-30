@@ -1,4 +1,4 @@
-"""Draw a year of my public commits as a grid with a snake eating through it.
+"""Draw a year of my public commits: a snake eating through them, and an activity card.
 
 Usage: python scripts/snake.py <github user> <output folder>
 Needs only the standard library. GITHUB_TOKEN is optional (raises the rate limit).
@@ -26,7 +26,7 @@ def get(path):
 
 
 def commits_per_day(start):
-    days = Counter()
+    days, by_repo = Counter(), Counter()
     repos = [r["full_name"] for r in get(f"/users/{USER}/repos?per_page=100") if not r["fork"] and r["size"]]
     for repo in repos + EXTRA_REPOS:
         for page in range(1, 11):
@@ -34,9 +34,10 @@ def commits_per_day(start):
             for c in batch:
                 when = datetime.fromisoformat(c["commit"]["author"]["date"].replace("Z", "+00:00"))
                 days[when.astimezone(BD).date()] += 1
+                by_repo[repo] += 1
             if len(batch) < 100:
                 break
-    return days
+    return days, by_repo
 
 
 def level(n):
@@ -105,9 +106,49 @@ def draw(cells, path, eaten, theme):
             f'<title>{label}</title><style>{"".join(css)}</style><g class="c">{"".join(body)}</g></svg>')
 
 
+def activity(days, by_repo, theme):
+    """Totals, commits per month, and the repositories they went to."""
+    red, shades = THEMES[theme]
+    ink, muted, rule = ("#f4f2ef", "#9a9a9c", "#2b2d31") if theme == "dark" else ("#17181a", "#5d5e62", "#dcdde0")
+    total, active = sum(by_repo.values()), sum(1 for n in days.values() if n)
+    out = []
+    text = lambda x, y, size, fill, s, extra="": out.append(f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" {extra}>{s}</text>')
+    plural = lambda n, word: f"{word}{'' if n == 1 else 's'}"
+    for x, n, word in ((2, total, "public commit"), (190, active, "active day"), (350, len(by_repo), "repositor")):
+        text(x, 58, 60, ink, n, 'font-weight="800" letter-spacing="-2"')
+        text(x, 84, 16, muted, plural(n, word) if word != "repositor" else ("repository" if n == 1 else "repositories"))
+    # commits per month, last 12 months
+    now, months = max(days, default=date.today()), Counter()
+    now = max(now, datetime.now(BD).date())
+    for d, n in days.items():
+        months[d.year * 12 + d.month - 1] += n
+    keys = list(range(now.year * 12 + now.month - 12, now.year * 12 + now.month))
+    top = max(max(months[k] for k in keys), 1)
+    for i, k in enumerate(keys):
+        x, h = 530 + i * 26.6, max(2, 56 * months[k] / top)
+        best = months[k] == top
+        out.append(f'<rect class="v" style="transform-origin:0 62px" x="{x:.1f}" y="{62 - h:.1f}" width="19" height="{h:.1f}" rx="2" fill="{red if best else shades[2] if months[k] else rule}"/>')
+        text(f"{x + 9.5:.1f}", 84, 14, ink if best else muted, "JFMAMJJASOND"[k % 12], 'text-anchor="middle"')
+    y, most = 128, max(by_repo.values())
+    rows = by_repo.most_common(6)
+    for i, (repo, n) in enumerate(rows):
+        name = repo.split("/")[1] if repo.startswith(USER + "/") else repo
+        text(2, y + 5, 16, ink, name)
+        w = max(6, 500 * n / most)
+        out.append(f'<rect class="h" style="transform-origin:290px 0;animation-delay:{i * .12:.2f}s" x="290" y="{y - 6}" width="{w:.0f}" height="12" rx="3" fill="{red if i == 0 else shades[2]}"/>')
+        text(f"{290 + w + 10:.0f}", y + 5, 16, muted, n)
+        y += 32
+    label = f"{total} public commits on {active} days in {len(by_repo)} repositories in the last year. " + ", ".join(f"{r.split('/')[1]}: {n}" for r, n in rows)
+    css = ("text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}"
+           "@media (prefers-reduced-motion:no-preference){.h{animation:h .9s cubic-bezier(.2,.7,.2,1) backwards}.v{animation:v .9s cubic-bezier(.2,.7,.2,1) backwards}}"
+           "@keyframes h{from{transform:scaleX(0)}}@keyframes v{from{transform:scaleY(0)}}")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 {y - 8}" role="img" aria-label="{label}"><title>{label}</title>'
+            f'<style>{css}</style>{"".join(out)}</svg>')
+
+
 today = datetime.now(BD).date()
 start = today - timedelta(days=(today.weekday() + 1) % 7 + 7 * (WEEKS - 1))  # a Sunday
-days = commits_per_day(start)
+days, by_repo = commits_per_day(start)
 cells = {(i // 7, i % 7): days[start + timedelta(i)] for i in range((today - start).days + 1)}
 if not any(cells.values()):
     sys.exit("No commits found; keeping the previous snake.")
@@ -116,4 +157,6 @@ os.makedirs(OUT, exist_ok=True)
 for theme in THEMES:
     with open(os.path.join(OUT, f"snake-{theme}.svg"), "w") as f:
         f.write(draw(cells, path, eaten, theme))
+    with open(os.path.join(OUT, f"activity-{theme}.svg"), "w") as f:
+        f.write(activity(days, by_repo, theme))
 print(f"{sum(cells.values())} commits on {len(eaten)} days, loop {(len(path) - 1) * MS / 1000:.1f}s")

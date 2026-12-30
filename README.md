@@ -85,6 +85,13 @@ deploy:    [Docker, Vercel]
 </picture>
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Mahin208-next/Mahin208-next/output/activity-dark.svg">
+  <img src="https://raw.githubusercontent.com/Mahin208-next/Mahin208-next/output/activity-light.svg" width="100%" alt="My last year on GitHub: public commits, active days, commits per month and commits per repository">
+</picture>
+
+<br><br>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Mahin208-next/Mahin208-next/output/snake-dark.svg">
   <img src="https://raw.githubusercontent.com/Mahin208-next/Mahin208-next/output/snake-light.svg" width="100%" alt="My public commits over the last year, with a snake eating through them">
 </picture>
