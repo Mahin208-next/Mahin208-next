@@ -92,6 +92,13 @@ deploy:    [Docker, Vercel]
 <br><br>
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Mahin208-next/Mahin208-next/output/overview-dark.svg">
+  <img src="https://raw.githubusercontent.com/Mahin208-next/Mahin208-next/output/overview-light.svg" width="100%" alt="Activity overview: my share of commits, pull requests, issues and code reviews in public repositories">
+</picture>
+
+<br><br>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Mahin208-next/Mahin208-next/output/snake-dark.svg">
   <img src="https://raw.githubusercontent.com/Mahin208-next/Mahin208-next/output/snake-light.svg" width="100%" alt="My public commits over the last year, with a snake eating through them">
 </picture>

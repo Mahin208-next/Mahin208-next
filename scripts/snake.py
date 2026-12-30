@@ -40,6 +40,20 @@ def commits_per_day(start):
     return days, by_repo
 
 
+def other_work(start, repos):
+    """Count the pull requests, issues and reviews I made in these repositories."""
+    since, prs, issues, reviews = start.isoformat(), 0, 0, 0
+    for repo in repos:
+        for item in get(f"/repos/{repo}/issues?state=all&creator={USER}&since={since}T00:00:00Z&per_page=100"):
+            if item["created_at"][:10] >= since:
+                prs, issues = prs + ("pull_request" in item), issues + ("pull_request" not in item)
+        for pr in get(f"/repos/{repo}/pulls?state=all&sort=created&direction=desc&per_page=50"):
+            if pr["created_at"][:10] >= since and (pr["user"] or {}).get("login") != USER:
+                done = get(f"/repos/{repo}/pulls/{pr['number']}/reviews?per_page=100")
+                reviews += any((v["user"] or {}).get("login") == USER for v in done)
+    return prs, issues, reviews
+
+
 def level(n):
     return 0 if n == 0 else 1 if n < 3 else 2 if n < 6 else 3 if n < 10 else 4
 
@@ -146,6 +160,46 @@ def activity(days, by_repo, theme):
             f'<style>{css}</style>{"".join(out)}</svg>')
 
 
+def overview(by_repo, prs, issues, reviews, theme):
+    """The four-way activity cross: reviews up, issues right, pull requests down, commits left."""
+    shades = THEMES[theme][1]
+    ink, muted, link = ("#f4f2ef", "#9a9a9c", "#f0283f") if theme == "dark" else ("#17181a", "#5d5e62", "#c8102e")
+    green = shades[3]
+    commits = sum(by_repo.values())
+    counts = {"Code review": reviews, "Issues": issues, "Pull requests": prs, "Commits": commits}
+    total, top = sum(counts.values()), max(counts.values())
+    cx, cy, arm = 610, 138, 92
+    out = [f'<text x="2" y="42" font-size="24" font-weight="700" fill="{ink}">Activity overview</text>',
+           f'<text x="2" y="82" font-size="18" fill="{muted}">Contributed to</text>']
+    names = [r.split("/")[1] if r.startswith(USER + "/") else r for r, _ in by_repo.most_common()]
+    for i, name in enumerate(names[:3]):
+        out.append(f'<text x="2" y="{112 + i * 28}" font-size="18" font-weight="700" fill="{link}">{name}</text>')
+    if len(names) > 3:
+        more = len(names) - 3
+        out.append(f'<text x="2" y="{112 + 3 * 28}" font-size="18" fill="{muted}">and {more} other repositor{"y" if more == 1 else "ies"}</text>')
+    way = {"Code review": (0, -1), "Issues": (1, 0), "Pull requests": (0, 1), "Commits": (-1, 0)}
+    tip = {k: (cx + dx * arm * counts[k] / top, cy + dy * arm * counts[k] / top) for k, (dx, dy) in way.items()}
+    out.append(f'<path d="M{cx - arm} {cy}H{cx + arm}M{cx} {cy - arm}V{cy + arm}" stroke="{green}" stroke-width="3" stroke-linecap="round"/>')
+    out.append(f'<g class="o" style="transform-origin:{cx}px {cy}px"><polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in tip.values())}" fill="{green}" fill-opacity=".45" stroke="{green}" stroke-width="7" stroke-linejoin="round"/>')
+    out += [f'<circle cx="{tip[k][0]:.1f}" cy="{tip[k][1]:.1f}" r="5" fill="#fff" stroke="{green}" stroke-width="3"/>' for k in way if counts[k]]
+    out.append("</g>")
+    spots = {"Code review": (cx, cy - arm - 16, "middle", -1), "Issues": (cx + arm + 16, cy + 6, "start", 0),
+             "Pull requests": (cx, cy + arm + 28, "middle", 1), "Commits": (cx - arm - 16, cy + 6, "end", 0)}
+    for k, (x, y, anchor, side) in spots.items():
+        share = round(100 * counts[k] / total)
+        num = f"{share}%" if share else "<1%" if counts[k] else ""
+        num = num.replace("<", "&lt;")
+        lines = [num, k] if num else [k]
+        y0 = y - 20 * (len(lines) - 1) if side < 0 else y if side > 0 else y - 10 * (len(lines) - 1)
+        for i, line in enumerate(lines):
+            out.append(f'<text x="{x}" y="{y0 + i * 20}" font-size="16" fill="{ink if line == num else muted}" text-anchor="{anchor}">{line}</text>')
+    label = "Activity overview for the last year, public work only. " + ", ".join(f"{k}: {n}" for k, n in counts.items())
+    css = ("text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}"
+           "@media (prefers-reduced-motion:no-preference){.o{animation:o 1.1s .3s cubic-bezier(.2,.7,.2,1) backwards}}@keyframes o{from{transform:scale(0)}}")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 288" role="img" aria-label="{label}"><title>{label}</title>'
+            f'<style>{css}</style>{"".join(out)}</svg>')
+
+
 today = datetime.now(BD).date()
 start = today - timedelta(days=(today.weekday() + 1) % 7 + 7 * (WEEKS - 1))  # a Sunday
 days, by_repo = commits_per_day(start)
@@ -154,9 +208,12 @@ if not any(cells.values()):
     sys.exit("No commits found; keeping the previous snake.")
 path, eaten = route([c for c, n in cells.items() if n])
 os.makedirs(OUT, exist_ok=True)
+prs, issues, reviews = other_work(start, by_repo)
 for theme in THEMES:
     with open(os.path.join(OUT, f"snake-{theme}.svg"), "w") as f:
         f.write(draw(cells, path, eaten, theme))
     with open(os.path.join(OUT, f"activity-{theme}.svg"), "w") as f:
         f.write(activity(days, by_repo, theme))
-print(f"{sum(cells.values())} commits on {len(eaten)} days, loop {(len(path) - 1) * MS / 1000:.1f}s")
+    with open(os.path.join(OUT, f"overview-{theme}.svg"), "w") as f:
+        f.write(overview(by_repo, prs, issues, reviews, theme))
+print(f"{prs} pull requests, {issues} issues, {reviews} reviews; {sum(cells.values())} commits on {len(eaten)} days, loop {(len(path) - 1) * MS / 1000:.1f}s")
