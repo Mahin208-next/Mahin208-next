@@ -80,6 +80,18 @@ deploy:    [Docker, Vercel]
 <br>
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/h-github-dark.svg">
+  <img src="assets/h-github-light.svg" width="100%" alt="On GitHub">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Mahin208-next/Mahin208-next/output/snake-dark.svg">
+  <img src="https://raw.githubusercontent.com/Mahin208-next/Mahin208-next/output/snake-light.svg" width="100%" alt="My public commits over the last year, with a snake eating through them">
+</picture>
+
+<br>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/h-contact-dark.svg">
   <img src="assets/h-contact-light.svg" width="100%" alt="Get in touch">
 </picture>

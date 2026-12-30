@@ -1,4 +1,4 @@
-# Draws my contribution graph with a snake eating through it and publishes the
+# Draws my public commits with a snake eating through it and publishes the
 # SVGs to the `output` branch, which README.md links to.
 name: Contribution snake
 
@@ -21,13 +21,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Generate the snake
-        uses: Platane/snk/svg-only@d8f6715049803e982ee5ff501b6b9b7d5deeb09b # v3.5.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          github_user_name: ${{ github.repository_owner }}
-          outputs: |
-            dist/snake-light.svg?palette=github-light&color_snake=#c8102e&color_dots=#ebedf0,#c5dfb0,#8fbf6a,#5f9440,#3c6b24
-            dist/snake-dark.svg?palette=github-dark&color_snake=#f0283f&color_dots=#1d1e21,#3c5a2a,#5f8c43,#8fbf6a,#b9e29a
+          persist-credentials: false
+
+      - name: Generate the snake
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/snake.py "$GITHUB_REPOSITORY_OWNER" dist
 
       - name: Publish to the output branch
         env:
